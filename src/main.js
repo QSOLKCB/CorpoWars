@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: Apache-2.0
-import { aimManualFire, manualFire, createGame, startGame, tick, STEP, selectAgents, orderMove, orderAttack, orderEscort, objectiveDuration, stopAgents, medkit, pulse, visibleGuard, clamp, cycleMode, togglePanic } from './simulation.js';
+import { aimManualFire, manualFire, createOperation, startGame, tick, STEP, selectAgents, orderMove, orderAttack, orderEscort, objectiveDuration, stopAgents, medkit, pulse, visibleGuard, clamp, cycleMode, togglePanic } from './simulation.js';
 import { createCampaign, decodeCampaign, SAVE_KEY, WEAPONS, AUG_MODES, MISSIONS, settleMission } from './campaign.js';
 import { objectiveKeys, captureKeys, capturesComplete, currentObjectiveKey, objectiveLabel } from './objectives.js';
 import { challengeResults, recordChallenges } from './challenges.js';
+import { setChip } from './streets.js';
+import { CELL_SIZE, SERVICES, settleCell } from './network.js';
 import { headquarters } from './headquarters.js';
 import { Renderer } from './renderer.js';
 import { Audio } from './audio.js';
@@ -13,7 +15,7 @@ const $=id=>{let element=elements.get(id);if(!element){element=document.getEleme
 const canvas=$('battlefield'),sound=new Audio(),keys=new Set(),agentUI=new Map();
 let campaign=createCampaign(),saveNotice='Progress is saved in this browser.';
 try {const saved=localStorage.getItem(SAVE_KEY);if(saved){const decoded=decodeCampaign(saved);if(decoded)campaign=decoded;else saveNotice='An incompatible campaign save was ignored. A new campaign is ready.';}}catch{saveNotice='Browser storage is unavailable. Progress lasts for this session.';}
-let game=createGame(undefined,campaign),renderer,hover=null,drag=null,last=0,accumulator=0,lastUI=-1,finished=false,graphicsLost=false,helpWasPaused=false,lastLog=null,follow=false,panDirection=null;
+let game=createOperation(campaign),renderer,hover=null,drag=null,last=0,accumulator=0,lastUI=-1,finished=false,graphicsLost=false,helpWasPaused=false,lastLog=null,follow=false,panDirection=null;
 let fpsFrames=0,fpsElapsed=0;
 function graphicsError(message) {$('graphics-error').hidden=false;$('graphics-message').textContent=message;$('deploy').disabled=true;game.paused=true;}
 try {renderer=new Renderer(canvas,game);} catch(error) {graphicsError(error.message);}
@@ -26,10 +28,10 @@ canvas.addEventListener('webglcontextrestored',()=>{
 
 for(const a of game.agents) {
   const button=document.createElement('button');button.className='agent selected';button.id=`agent-${a.id}`;button.setAttribute('aria-pressed','true');
-  button.innerHTML=`<span class="agent-number">0${a.id+1}</span><span class="agent-info"><strong>${a.name}</strong><small class="weapon-name">${a.role}</small><span class="health-track"><span></span></span><small class="health-text"></small></span>`;
+  button.innerHTML=`<span class="agent-number">0${a.id+1}</span><span class="agent-info"><strong>${a.name}</strong><small class="weapon-name">${a.role}</small><span class="health-track"><span></span></span><small class="health-text"></small><span class="charge"><i></i></span><small class="chip"></small></span>`;
   button.addEventListener('click',event=>{select([a.id],event.shiftKey);updateUI();});
   button.addEventListener('dblclick',()=>focusSquad());$('agents').append(button);
-  agentUI.set(a.id,{button,health:button.querySelector('.health-track span'),healthText:button.querySelector('.health-text'),weapon:button.querySelector('.weapon-name')});
+  agentUI.set(a.id,{button,chip:button.querySelector('.chip'),charge:button.querySelector('.charge i'),health:button.querySelector('.health-track span'),healthText:button.querySelector('.health-text'),weapon:button.querySelector('.weapon-name')});
 }
 const labels={courier:$('courier-label')},objectiveUI={};
 $('world-labels').append(labels.courier);
@@ -68,7 +70,7 @@ function saveCampaign() {
   $('save-status').textContent=saveNotice;
 }
 function prepareMission(index=campaign.mission) {
-  const previous=game.missionIndex;game=createGame(undefined,campaign,index);finished=false;hover=null;lastLog=null;prepareObjectives();accumulator=0;keys.clear();panDirection=null;cancelDrag();
+  const previous=game.missionIndex;game=createOperation(campaign,index);finished=false;hover=null;lastLog=null;prepareObjectives();accumulator=0;keys.clear();panDirection=null;cancelDrag();
   if(renderer){if(previous!==index)renderer.makeCity(game.world);renderer.focus({x:game.mission.spawn[0]+1.5,y:game.mission.spawn[1]},true);}
   updateUI();
 }
@@ -104,6 +106,11 @@ function heal() {
   updateUI();
 }
 function emp() {if(!pulse(game))announce(game.paused?'Resume time to use EMP.':'Select a living agent with EMP charges available.');updateUI();}
+function chip(mode) {
+  if (!setChip(game,mode)) announce('Select a living agent with enough charge.');
+  updateUI();
+}
+for (const mode of ['link','surge']) $(mode).addEventListener('click',()=>chip(mode));
 function hold() {if(game.phase!=='active')return;game.holdFire=!game.holdFire;updateUI();}
 function panic() {togglePanic(game);updateUI();}
 function augMode() {if(!cycleMode(game))announce('Select an agent carrying an AUG.');updateUI();}
@@ -204,6 +211,8 @@ document.addEventListener('keydown',event=>{
   else if(key==='t')cutaway();
   else if(key==='m')heal();
   else if(key==='x')emp();
+  else if(key==='l')chip('link');
+  else if(key==='g')chip('surge');
   else if(key==='h')hold();
   else if(key==='p')panic();
   else if(key==='b')augMode();
@@ -220,6 +229,13 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)autoPause()
 const map=$('minimap').getContext('2d'),mapBackground=new MinimapBackground(document.createElement('canvas'));
 function drawMap() {
   if(!map||!renderer)return;const s=6;mapBackground.draw(map,game);
+  for (const p of game.street.people) {
+    map.fillStyle = p.linked ? '#62ffcf' : '#899ba9';
+    const r = p.linked ? 1.8 : 1;
+    map.fillRect(p.x*s-r,p.y*s-r,2*r,2*r);
+  }
+  map.fillStyle='#62ffcf';
+  for (const a of game.street.defectors) if (a.hp > 0) map.fillRect(a.x*s-2,a.y*s-2,4,4);
   map.fillStyle='#d1816c';
   for(const e of game.guards)if(visibleGuard(game,e))map.fillRect(e.x*s-2,e.y*s-2,4,4);
   for(const a of game.agents)if(a.hp>0){map.fillStyle=game.selected.has(a.id)?'#ead48a':'#acbca4';map.fillRect(a.x*s-2,a.y*s-2,4,4);}
@@ -239,7 +255,13 @@ function timeText(time){return `${String(Math.floor(time/60)).padStart(2,'0')}:$
 function showDebrief() {
   if(finished)return;finished=true;const won=game.phase==='won',alive=game.agents.filter(a=>a.hp>0).length;
   $('result-title').textContent=won?'CONTRACT FULFILLED.':'ASSETS LIQUIDATED.';
-  const reward=settleMission(campaign,game.missionIndex,game.phase);recordChallenges(campaign,game);saveCampaign();
+  const reward=settleMission(campaign,game.missionIndex,game.phase);recordChallenges(campaign,game);
+  const built = settleCell(campaign,game);
+  saveCampaign();
+  const cell = campaign.network.cells.includes(game.missionIndex);
+  $('cell-result').textContent = `${game.street.contacts} contacts · ${game.street.defectors.length} defectors. ` +
+    (won ? (built?'Cell established. ':cell?'Cell online. ':'Win with three contacts to upgrade. ') +
+      'Route ' + SERVICES[game.missionIndex][0] + ' in HQ → Districts.' : 'District support unchanged.');
   $('result-copy').textContent=won?`${game.mission.district} contract complete. ${reward?`${reward.toLocaleString('en-AU')} credits paid.`:'Replay complete; this contract has already paid out.'} ${campaign.completed.length===MISSIONS.length?'All six districts are free of corporate control.':'Return to headquarters to refit for the next district.'}`:game.courier?.hp<=0?'The courier was lost. Your equipment is retained. Refit and retry.':game.lockdownRemaining===0?'The corporate lockdown sealed the district. Your equipment is retained. Refit and retry.':'The district remains under corporate control. Your equipment is retained. Refit and retry.';
   $('result-stats').innerHTML=`<span><b>${timeText(game.time)}</b>ELAPSED</span><span><b>${alive}/4</b>EXTRACTED</span><span><b>${game.kills}</b>HOSTILES</span>`;
   const challenges=challengeResults(game),earned=challenges.filter(c=>c.earned).length;
@@ -257,13 +279,39 @@ function showDebrief() {
   $('debrief').showModal();
 }
 
+function updateStreetUI(active) {
+  prop($('street-bar'),'hidden',!active);
+  if (!active) {
+    const services = campaign.network.routes.map(id=>SERVICES[id][0]).join(' + ');
+    prop($('brief-network'),'textContent',(services ? 'Routed · '+services+' / ' : '') +
+      'Link three locals and extract to improve district support.');
+    return;
+  }
+  const s = game.street, ready = s.contacts >= CELL_SIZE;
+  const squad = game.agents.filter(a=>a.hp>0 && game.selected.has(a.id));
+  for (const mode of ['link','surge']) {
+    const count = squad.filter(a=>a.modeChip===mode).length;
+    attr($(mode),'aria-pressed',!count?'false':count===squad.length?'true':'mixed');
+    prop($(mode),'disabled',!squad.length || (mode==='surge' && !count && squad.every(a=>a.fatigue || a.charge<.2)));
+  }
+  prop($('contacts'),'textContent',ready ? String(s.contacts) : s.contacts+' / '+CELL_SIZE);
+  prop($('contact-label'),'textContent',ready ? 'CELL ONLINE' : 'CONTACTS');
+  prop($('defectors'),'textContent','ESCORTS '+s.defectors.filter(a=>a.hp>0).length);
+  const hint = squad.some(a=>a.modeChip==='surge') ? 'Surge active · switch off before the purple bar empties.' :
+    s.defectors.length===2 ? 'Escort limit reached. Switch off Link to restore automatic fire.' :
+    ready ? 'Hold fire → EMP → Link stunned guards for 1.5s to recruit.' :
+    squad.some(a=>a.modeChip==='link') ? 'Link disables auto-fire. Keep locals in sight inside a mint ring.' :
+    'Link three locals to form a cell. Spotters reveal patrols.';
+  prop($('street-hint'),'textContent',hint);
+}
+
 function updateUI() {
   prop($('operation-id'),'textContent',`OPERATION 00${game.missionIndex+1} / ${game.mission.district.toUpperCase()} / ${game.difficulty.name.toUpperCase()}`);
   prop($('operation-name'),'textContent',game.mission.name.toUpperCase());prop($('mission-directive'),'textContent',game.mission.brief);
   prop($('brief-captures'),'textContent',String(captureKeys(game).length));
   prop($('brief-copy'),'textContent',game.mission.brief);prop($('brief-cash'),'textContent',campaign.cash.toLocaleString('en-AU'));
   prop($('brief-title'),'textContent',game.mission.kind==='hold'?'KEEP THE SIGNAL.':game.mission.kind==='escort'?'GET THEM OUT.':game.mission.kind==='lockdown'?'BEAT THE LOCKDOWN.':'POWER IS A HOSTILE ASSET.');
-  prop($('brief-challenges'),'textContent',`OPTIONAL: ALL FOUR HOME · NO ABILITIES · UNDER ${timeText(game.mission.parTime)}`);
+  prop($('brief-challenges'),'textContent',`OPTIONAL: ALL FOUR HOME · NO PATCHES, EMP OR PANIC · UNDER ${timeText(game.mission.parTime)}`);
   prop($('headquarters'),'disabled',game.phase!=='briefing');
   prop($('clock'),'textContent',timeText(game.time));
   prop($('phase'),'textContent',game.phase==='briefing'?'AWAITING DEPLOYMENT':game.phase==='won'?'CONTRACT COMPLETE':game.phase==='lost'?'CONTRACT TERMINATED':game.paused?'TACTICAL PAUSE':game.alert>0?'SECURITY ALERT':'OPERATION ACTIVE');
@@ -276,14 +324,19 @@ function updateUI() {
   prop(abilityCounts.medkit,'textContent',String(game.medkits).padStart(2,'0'));prop($('medkit'),'disabled',!active||game.medkits===0||game.paused);
   prop(abilityCounts.pulse,'textContent',String(game.pulses).padStart(2,'0'));prop($('pulse'),'disabled',!active||game.pulses===0||game.paused);
   attr($('panic'),'aria-pressed',String(game.panicEnabled));prop($('panic'),'disabled',!active);
+  updateStreetUI(active);
   prop(abilityCounts.panic,'textContent',game.panicCooldown>0?`${Math.ceil(game.panicCooldown)}s`:game.panicEnabled?'ARMED':'OFF');
   prop($('aug-mode'),'disabled',!active||!game.agents.some(a=>a.hp>0&&game.selected.has(a.id)&&a.weapon==='aug'));
   for(const a of game.agents) {
     const ui=agentUI.get(a.id),b=ui.button,selected=game.selected.has(a.id);
     css(b,'selected',selected);css(b,'dead',a.hp<=0);attr(b,'aria-pressed',String(selected));prop(b,'disabled',a.hp<=0);
     style(ui.health.style,'width',`${a.hp/a.maxHp*100}%`);prop(ui.healthText,'textContent',a.hp<=0?'OFFLINE':`${a.hp} HP / ${a.reload>0?'RELOAD':`${a.ammo}/${a.magazine}`}`);
+    const state = a.hp<=0 ? '' : a.fatigue ? 'HOT '+Math.ceil(a.fatigue)+'s' : a.modeChip==='idle' ? '' : a.modeChip.toUpperCase();
+    prop(ui.chip,'textContent',state);
+    attr(b,'data-chip',a.fatigue?'hot':a.modeChip);
+    style(ui.charge.style,'width',Math.round(a.charge*100)+'%');
     prop(ui.weapon,'textContent',a.weapon==='aug'?`AUG · ${AUG_MODES[a.mode].name}`:WEAPONS[a.weapon].name);
-    attr(b,'aria-label',`${a.name}, ${a.role}, ${a.hp} health${selected?', selected':''}`);
+    attr(b,'aria-label',`${a.name}, ${a.role}, ${a.hp} health${selected?', selected':''}${state?', '+state:''}`);
   }
   const objective=currentObjectiveKey(game);
   for(const [order,key] of objectiveKeys(game).entries()) {

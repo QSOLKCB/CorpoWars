@@ -46,10 +46,17 @@
 - [x] Same render batches/shaders with measured work and startup observations
 - [x] Exact city/tactical stream checks and native before/after visual galleries
 
+## Slice 6 · v0.5.0 candidate — Undercurrent
+
+- [x] Local residents who scatter, join a district cell and spot patrols
+- [x] Agent-specific Link and Surge modes, recruitment and defector escorts
+- [x] Six upgradeable district services with two active routes and save migration
+- [x] Neon streets, animated traffic and silhouettes behind buildings
+
 ## Next
 
 - [ ] In-mission saves and replayable command logs
-- [ ] Cover, suppression, civilian behaviours and noncombat mission variants
+- [ ] Cover, suppression and noncombat mission variants
 - [ ] Physical mobile, Firefox, Safari and multiple GPU/driver validation
 - [ ] Branching territory campaign beyond the six current districts
 - [ ] Controllable vehicles, interiors and vertical traversal

@@ -24,6 +24,22 @@ server, asset downloads, or build step required to play a hosted copy.
 
 ![CorpoWars: Hostile Takeover rendered in Chromium WebGL2](docs/images/briefing.png)
 
+## Undercurrent · v0.5.0 candidate
+
+Every district now has 36 residents walking its pavements. Shots send them
+running. Recruit them as lookouts and turn a security patrol into an escort.
+
+- **Link (L)** trades automatic fire for recruitment. Try sending Echo ahead
+  with Link while the rest of the squad covers her. Mint dots reveal patrols.
+- **Surge (G)** boosts movement and attack speed by 50%. Switch it off before
+  the purple charge bar runs out or the agent slows down for four seconds.
+- **Districts** in Headquarters lets you choose two support services from
+  territories you have freed. Extract with three contacts to improve the
+  local service permanently. A replay can earn that improvement.
+
+The new city lighting, signage, traffic and squad silhouettes use the native
+WebGL2 renderer. No new runtime dependencies. [Field guide](INSTRUCTIONS.md#street-network).
+
 ## v0.4.1 — Human Resources
 
 The squad and security have new faceted character models: rounded helmets,
@@ -56,7 +72,7 @@ winning without abilities, and beating its par time. Badges persist separately
 by contract and difficulty without paying duplicate credits.
 
 Existing campaign saves carry forward. Finish the original three contracts,
-then choose Signal Siege in **Research & Loadout**. The new **Escort courier**
+then choose Signal Siege in **Headquarters**. The new **Escort courier**
 button / **C** handles automatic accompaniment after release. See the updated
 [field manual](INSTRUCTIONS.md) and [v0.4.0 notes](docs/RELEASE_NOTES_v0.4.0.md).
 

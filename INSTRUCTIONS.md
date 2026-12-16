@@ -1,10 +1,46 @@
-# Field manual · v0.4.1
+# Field manual · Undercurrent
 
 Open [CorpoWars](https://qsolkcb.github.io/CorpoWars/) in a WebGL2-capable browser.
 
+## Street network
+
+Select one agent with **1–4** or the squad with **Q**. Select **Link (L)** or
+**Surge (G)** to switch that selection to the chosen mode. Repeat to switch
+it off. You can plan mode changes during tactical pause.
+
+1. Look for grey dots on the radar. Walk a Link agent past residents and keep
+   them in sight within the mint ring for one second. The agent suspends
+   automatic fire. Manual aim interrupts recruitment. Locals run from nearby
+   shots and stay on their own streets after recruitment.
+2. Each contact turns mint and reveals guards in sight within seven tiles.
+   With three contacts, use **H** to hold fire and **X** for EMP. Stay in
+   Link range of a stunned guard for 1.5 seconds. Up to two defectors per
+   operation follow the nearest living agent. Release hold fire to let them
+   defend the squad. They can fall in combat. They are optional at extraction.
+3. Finish the contract to free its district. A win with three contacts also
+   establishes a permanent cell. Replays can add missing cells without paying
+   a second cash reward. Choose **Headquarters → Districts** to activate up to
+   two services. Select a routed district again to free its slot.
+
+| District | Service | With a cell |
+| --- | --- | --- |
+| Breakwater | +1 issued patch | +2 issued patches |
+| Blackglass Foundry | +1 EMP | +2 EMPs |
+| Meridian Spire | +10% hack speed | +20% hack speed |
+| Copperline Grid | +1 tile Link radius | +2 tiles |
+| Cold Storage | +25% Surge recharge speed | +50% |
+| Obsidian Exchange | +10 maximum HP per agent | +20 HP |
+
+**Surge** increases movement and attack speed by 50% for up to six seconds.
+The purple bar shows charge. Full depletion slows both to 70% for four seconds.
+A full recharge takes 12 seconds at base speed. At least 20% charge is needed
+to switch it back on. Link and Surge replace each other on each agent.
+Neither counts against Economy of Force. The old campaign save key is retained.
+Previous victories unlock standard services and start with no active routes.
+
 ## Headquarters
 
-Choose **Research & Loadout** before deploying. You start with **6,000 credits**
+Choose **Headquarters** before deploying. You start with **6,000 credits**
 and four free issued PDWs. Weapons and research draw from this same budget.
 Weapon purchases belong to an agent; re-equipping an owned weapon is free.
 Research applies to the whole squad and lasts for the campaign.
@@ -118,6 +154,7 @@ contracts. Completing the original three unlocks Signal Siege in headquarters.
 | Space / Escape | Tactical pause / stop selected agents |
 | M / X | Medical kit / EMP |
 | P | Toggle panic field |
+| L / G | Toggle Link or Surge for the selected agents |
 | B | Cycle selected AUG conversions (reload required) |
 | C / Escort courier | Assign selected living agents to accompany a released courier |
 | H / T | Hold fire / building cutaway |

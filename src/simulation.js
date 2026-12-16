@@ -2,6 +2,7 @@
 // The simulation has no DOM, graphics, audio, network, or wall-clock dependencies.
 import { createCampaign, WEAPONS, AUG_MODES, MISSIONS, DIFFICULTIES, ENEMY_TYPES, reservePatches } from './campaign.js';
 import { capturesComplete, currentObjectiveKey } from './objectives.js';
+import { agentTempo, populate, spotted, updateStreet } from './streets.js';
 export const STEP = 1 / 30;
 export const SIZE = 36;
 export const distance = (a, b) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -227,6 +228,13 @@ export function createGame(seed, campaign = createCampaign(), missionIndex = cam
   return game;
 }
 
+// The bare contract remains available to the headless simulation and renderer.
+// Playable operations add the district population and the player's HQ routes.
+export function createOperation(campaign = createCampaign(), index = campaign.mission) {
+  const game = createGame(undefined, campaign, index);
+  return populate(game, campaign, random(game.world.seed));
+}
+
 export function message(game, text, kind = 'info') {
   game.log.unshift({ text, kind, time: game.time }); game.log.length = Math.min(game.log.length, 5);
   game.events.push({ type: kind, text });
@@ -275,7 +283,10 @@ export function orderEscort(game) {
 }
 
 export function visibleGuard(game, enemy) {
-  return enemy.hp > 0 && game.agents.some(a => a.hp > 0 && distance(a, enemy) <= 11 && lineOfSight(game.world, a, enemy));
+  if (enemy.hp <= 0) return false;
+  const sees = a => a.hp > 0 && distance(a, enemy) <= 11 && lineOfSight(game.world, a, enemy);
+  if (game.agents.some(sees)) return true;
+  return !!game.street && (game.street.defectors.some(sees) || spotted(game.street, enemy, game.world, lineOfSight));
 }
 
 export function orderAttack(game, id) {
@@ -412,7 +423,7 @@ export function manualFire(game, id, x, y) {
   if(!Number.isFinite(length)||length<1e-6)return false;
   const dx=(x-a.x)/length,dy=(y-a.y)/length,reach=Math.min(length,a.range);
   let end=reach,target=null;
-  for(const unit of [...game.agents,...game.guards,...(game.courier?.active?[game.courier]:[])]) {
+  for(const unit of [...game.agents,...game.guards,...(game.street?.defectors ?? []),...(game.courier?.active?[game.courier]:[])]) {
     if(unit===a||unit.hp<=0)continue;
     const ux=unit.x-a.x,uy=unit.y-a.y,along=ux*dx+uy*dy,perp=ux*dy-uy*dx;
     if(along<0||Math.abs(perp)>.35)continue;
@@ -435,6 +446,33 @@ export function aimManualFire(game,x,y) {
   game.manualAim={id:a.id,x,y};return true;
 }
 
+function updateDefectors(game, dt) {
+  for (const ally of game.street.defectors) {
+    if (ally.hp <= 0) continue;
+    ally.prevX = ally.x;
+    ally.prevY = ally.y;
+    ally.cooldown -= dt;
+    ally.think -= dt;
+    let target = null, leader = null;
+    for (const a of game.agents) {
+      if (a.hp > 0 && (!leader || distance(ally,a) < distance(ally,leader))) leader = a;
+    }
+    for (const e of game.guards) {
+      if (e.hp > 0 && distance(ally,e) <= ally.range && lineOfSight(game.world,ally,e) &&
+          (!target || distance(ally,e) < distance(ally,target))) target = e;
+    }
+    if (target && !game.holdFire && ally.cooldown <= 0) fire(game,ally,target);
+    if (!leader || distance(ally,leader) <= 1.5) ally.path = [];
+    else {
+      if (ally.think <= 0) {
+        ally.think = .65;
+        ally.path = findPath(game.world,ally,leader);
+      }
+      move(ally,dt,1.6);
+    }
+  }
+}
+
 export function tick(game, dt = STEP) {
   if (game.phase !== 'active' || game.paused || !Number.isFinite(dt) || dt <= 0) return;
   dt = Math.min(dt, .1); game.time += dt; game.alert = Math.max(0, game.alert - dt);
@@ -443,11 +481,16 @@ export function tick(game, dt = STEP) {
   const world = game.world;
   for(const unit of [...game.agents,...game.guards]){unit.prevX=unit.x;unit.prevY=unit.y;}
   if(game.courier){game.courier.prevX=game.courier.x;game.courier.prevY=game.courier.y;}
+  if (game.street) {
+    updateStreet(game, dt, lineOfSight, message);
+    updateDefectors(game,dt);
+  }
   updatePanic(game,dt);
   updateEscortOrders(game,dt);
   for (const a of game.agents) {
     if (a.hp <= 0) continue;
-    a.cooldown -= dt;
+    const tempo = agentTempo(a);
+    a.cooldown -= dt * tempo;
     if (a.reload > 0) { a.reload -= dt; if (a.reload <= 0) a.ammo = a.magazine; }
     if (!a.ammo && a.reload <= 0) a.reload = a.reloadTime;
     if(game.manualAim?.id===a.id){manualFire(game,a.id,game.manualAim.x,game.manualAim.y);continue;}
@@ -456,8 +499,8 @@ export function tick(game, dt = STEP) {
     let target=requested&&inRange(requested)?requested:null;
     if(!target)for(const e of game.guards)if(inRange(e)&&(!target||distance(a,e)<distance(a,target)))target=e;
     if (requested && !inRange(requested) && !a.path.length && visibleGuard(game, requested)) a.path = findPath(world, a, requested);
-    if (!(requested && inRange(requested))) move(a, dt);
-    if (!game.holdFire && target && a.cooldown <= 0 && a.reload <= 0 && a.ammo && inRange(target)) fire(game, a, target);
+    if (!(requested && inRange(requested))) move(a, dt, tempo);
+    if (a.modeChip !== 'link' && !game.holdFire && target && a.cooldown <= 0 && a.reload <= 0 && a.ammo && inRange(target)) fire(game, a, target);
     if (a.target !== null && !requested) { a.target = null; a.path = []; }
   }
   updateCourier(game,dt);
@@ -473,6 +516,10 @@ export function tick(game, dt = STEP) {
     e.cooldown -= dt; e.think -= dt;
     let target=null;
     for(const a of game.agents)if(a.hp>0&&distance(e,a)<e.detection&&lineOfSight(world,e,a)&&(!target||distance(e,a)<distance(e,target)))target=a;
+    if (game.street) for (const a of game.street.defectors) {
+      if (a.hp > 0 && distance(e,a) < e.detection && lineOfSight(world,e,a) &&
+          (!target || distance(e,a) < distance(e,target))) target = a;
+    }
     const courier=game.courier;
     if(courier?.active&&courier.hp>0&&distance(e,courier)<e.detection&&lineOfSight(world,e,courier)&&(!target||distance(e,courier)<distance(e,target)))target=courier;
     if (target && distance(e, target) <= e.range) {

@@ -79,7 +79,7 @@ Bulwarks and Marksmen have distinct armour, range and visual silhouettes.
 
 ## Headquarters and sound
 
-Open Research & Loadout before deploying to spend the 6,000-credit starting
+Open Headquarters before deploying to spend the 6,000-credit starting
 budget, choose Relaxed or Hostile combat, and configure equipment. WASD pans the
 camera; Q selects the squad. Enable Music for the original procedural soundtrack.
 See [the field manual](INSTRUCTIONS.md) for the full campaign and research tree.
