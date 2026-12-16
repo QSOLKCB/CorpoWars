@@ -46,7 +46,7 @@
 - [x] Same render batches/shaders with measured work and startup observations
 - [x] Exact city/tactical stream checks and native before/after visual galleries
 
-## Slice 6 · v0.5.0 candidate — Undercurrent
+## Slice 6 · v0.6.0 — Undercurrent
 
 - [x] Local residents who scatter, join a district cell and spot patrols
 - [x] Agent-specific Link and Surge modes, recruitment and defector escorts

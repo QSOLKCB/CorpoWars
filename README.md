@@ -1,13 +1,4 @@
-# CorpoWars
-
-Tactical upgrade: hold **right-click** to fire the controlled agent, use **WASD /
-arrow keys / middle-drag** to pan, and **[ / ]** or **↶ / ↷** to rotate through four
-battlefield angles. Maps now require **2, 3, 4, 5, 6 and 7 capture points**, each
-with one extraction zone. Buy reserve trauma patches in Headquarters for **250 CR**
-each; unused reserves persist and consumed reserves remain spent after a retry.
-See [tactical upgrade details](docs/TACTICAL_UPGRADE.md) for controls, economy,
-performance provenance, measured work reductions and validation limits.
-
+# CorpoWars v0.6.0 — Undercurrent
 
 [![Correctness](https://github.com/QSOLKCB/CorpoWars/actions/workflows/check.yml/badge.svg)](https://github.com/QSOLKCB/CorpoWars/actions/workflows/check.yml)
 [![GitHub Pages](https://github.com/QSOLKCB/CorpoWars/actions/workflows/pages.yml/badge.svg)](https://github.com/QSOLKCB/CorpoWars/actions/workflows/pages.yml)
@@ -24,21 +15,41 @@ server, asset downloads, or build step required to play a hosted copy.
 
 ![CorpoWars: Hostile Takeover rendered in Chromium WebGL2](docs/images/briefing.png)
 
-## Undercurrent · v0.5.0 candidate
+## Build a street network
 
-Every district now has 36 residents walking its pavements. Shots send them
-running. Recruit them as lookouts and turn a security patrol into an escort.
+Each of the six districts has 36 residents. They walk the pavements and
+scatter when shots ring out. Recruit them as lookouts and they’ll keep
+watching for patrols after your squad moves on.
 
-- **Link (L)** trades automatic fire for recruitment. Try sending Echo ahead
-  with Link while the rest of the squad covers her. Mint dots reveal patrols.
-- **Surge (G)** boosts movement and attack speed by 50%. Switch it off before
-  the purple charge bar runs out or the agent slows down for four seconds.
-- **Districts** in Headquarters lets you choose two support services from
-  territories you have freed. Extract with three contacts to improve the
-  local service permanently. A replay can earn that improvement.
+- **Link (L)** suspends automatic fire for the selected agent. Keep a resident
+  in sight inside the mint ring for one second to recruit them. With three
+  contacts, you can recruit up to two stunned guards as escorts per operation.
+- **Surge (G)** raises movement and attack speed by 50% for up to six seconds.
+  Switch it off before the purple bar empties to avoid four seconds of slowdown.
+  Each agent can use one mode at a time.
+- **Headquarters → Districts** lets you activate two support services. Win a
+  contract to unlock its service. Win with three contacts to double its bonus
+  permanently. Existing victories count, and replays can earn missing upgrades.
 
-The new city lighting, signage, traffic and squad silhouettes use the native
-WebGL2 renderer. No new runtime dependencies. [Field guide](INSTRUCTIONS.md#street-network).
+On Breakwater, select Echo with **3**, press **L** and look for grey dots on
+the radar. Win with three contacts, then activate the Street clinic to start
+your next operation with two extra trauma patches.
+
+Night lighting, animated traffic and squad silhouettes behind buildings use
+the existing WebGL2 renderer. See the [street network guide](INSTRUCTIONS.md#street-network)
+for all six district bonuses.
+
+## v0.5.0 — Tactical upgrade
+
+The six contracts progress from two to seven capture points, each with one
+extraction zone. Pan with **WASD**, the **arrow keys** or **middle-drag**.
+Rotate through four camera angles with **[ / ]** or **↶ / ↷**. Hold
+**right-click** for manual fire with the controlled agent.
+
+Reserve trauma patches cost **250 CR** each in Headquarters. Unused reserves
+carry over. Retrying a mission doesn’t restore spent patches. See the
+[tactical upgrade details](docs/TACTICAL_UPGRADE.md) for manual fire, controls,
+the economy and performance measurements.
 
 ## v0.4.1 — Human Resources
 
