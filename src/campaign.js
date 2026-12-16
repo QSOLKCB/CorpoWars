@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: Apache-2.0
+import { restoreNetwork } from './network.js';
 // Pure campaign/economy data. Weapon values are fictional game balance.
 import { CHALLENGES } from './challenges.js';
 export const STARTING_CASH = 6000;
@@ -104,7 +105,7 @@ export function buyPatch(c) {
 }
 
 export function createCampaign() {
-  return { version: 1, cash: STARTING_CASH, patchesBought: 0, patchesUsed: 0, difficulty: 'relaxed', research: [], owned: Array.from({length:4},()=>['issued']), loadout: ['issued','issued','issued','issued'], modes: [0,0,0,0], completed: [], mission: 0, challenges: {} };
+  return { version: 1, cash: STARTING_CASH, patchesBought: 0, patchesUsed: 0, difficulty: 'relaxed', research: [], owned: Array.from({length:4},()=>['issued']), loadout: ['issued','issued','issued','issued'], modes: [0,0,0,0], completed: [], mission: 0, challenges: {}, network: { cells: [], routes: [] } };
 }
 export function canResearch(c, id) {
   const item = RESEARCH.find(n=>n.id===id);
@@ -161,6 +162,7 @@ export function decodeCampaign(text) {
         c.challenges[key]=[...ids];
       }
     }
+    if(!restoreNetwork(c,s.network))return null;
     return c;
   } catch {return null;}
 }

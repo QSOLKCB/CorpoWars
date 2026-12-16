@@ -60,3 +60,65 @@ main{height:calc(100dvh - 64px);min-height:590px;display:flex;flex-direction:col
 @media(max-width:760px){.camera-rotate{top:92px;right:10px}}
 
 @media(max-width:760px){.objectives{grid-auto-columns:minmax(155px,1fr)}}
+
+/* Undercurrent / field controls and district services */
+#street-bar:not([hidden]){display:flex;align-items:center;gap:8px;padding:6px 12px;order:3;background:linear-gradient(105deg,#172e31,#151e24 58%);border-top:1px solid #496061;font:10px var(--mono);color:#bccece}
+.contacts{display:flex;align-items:center;gap:10px;min-width:136px;letter-spacing:1px}
+.contacts strong,#route-status{color:#7fefd2}
+.contacts strong{font-size:15px}
+#street-bar button{min-width:94px;padding:8px 10px;font-size:10px;border-color:#536d72}
+#street-bar button kbd{margin-left:8px}
+#street-bar button[aria-pressed=mixed]{border-style:dashed}
+#street-bar #link:not([aria-pressed=false]){background:#173f38;color:#89ffda;border-color:#89ffda}
+#street-bar #surge:not([aria-pressed=false]){background:#382b4e;color:#d6b6ff;border-color:#c8a3f4}
+#street-hint{margin:0 8px;color:#a7c2c4;line-height:1.4}
+#defectors{margin-left:auto;white-space:nowrap}
+.agent-info{position:relative}
+.agent-info .chip{position:absolute;top:0;right:0;color:#8bf6d7;letter-spacing:0;font-size:8px}
+.agent[data-chip=surge] .chip{color:#d5b4ff}
+.agent[data-chip=hot] .chip{color:#ff956d}
+.charge,.charge i{display:block;height:3px}
+.charge{background:#392f4b;margin-top:7px}
+.charge i{background:#be9dee}
+#districts-panel p,#cell-result,.briefing #brief-network{color:#a1dacb;line-height:1.5}
+.briefing #brief-network{font-size:10px}
+#districts-panel p{font-size:12px}
+.district-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font:11px var(--mono)}
+#district-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#district-grid button{text-align:left;display:grid;gap:8px;background:linear-gradient(115deg,#162327,#1a292f);padding:16px;color:var(--text);border-left:3px solid #6d9190;white-space:normal}
+#district-grid button[aria-pressed=true]{border-color:#83f5d6;background:#193b39}
+#district-grid button:disabled{opacity:.72;border-left-color:#536065}
+#district-grid button:hover:enabled{border-color:var(--amber)}
+#district-grid strong{font:600 16px var(--sans)}
+#district-grid span{color:#c6d5da;font-size:11px}
+#district-grid small{font:9px/1.4 var(--mono);color:#a9bcbc}
+#district-grid b{color:#84efd4}
+@media(max-width:950px){
+  #street-bar:not([hidden]){gap:5px;padding:5px 8px}
+  #street-hint{font-size:9px}
+  .contacts{min-width:104px;gap:4px;font-size:8px}
+  .contacts strong{font-size:12px}
+  #street-bar button{min-width:72px;padding:8px 6px}
+  .agent-info .chip{font-size:7px}
+}
+@media(max-width:760px){
+  #street-bar:not([hidden]){display:grid;grid-template-columns:1fr auto auto auto;gap:4px;font-size:8px}
+  .contacts{min-width:0;letter-spacing:0;flex-wrap:wrap}
+  #street-hint{grid-column:1/-1;grid-row:2;margin:0;min-height:13px;font-size:8px}
+  #defectors{margin-left:4px}
+  #street-bar button{font-size:9px;min-width:60px;min-height:32px}
+  #street-bar kbd{display:none}
+  .hq-tabs{gap:3px}
+  .hq-tabs button{font-size:8px;padding:10px 4px;white-space:normal}
+  #district-grid{gap:5px}
+  #district-grid button{padding:10px;gap:5px}
+  #district-grid small{font-size:8px}
+  #district-grid strong{font-size:13px}
+  .agent-info .chip{position:static;margin:3px 0 0;height:8px}
+  .charge{margin-top:3px}
+}
+@media(max-width:760px){
+  #mission-list{grid-column:1/-1;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+  #mission-list .contract-card{white-space:normal}
+  #mission-list .contract-card small{font-size:8px;line-height:1.35}
+}

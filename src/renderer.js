@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: Apache-2.0
 // Original geometry, rendered as coloured triangles with native WebGL2.
+import { nightTraffic, pedestrians, signage } from './city-art.js';
 import { clamp, random, visibleGuard } from './simulation.js';
 import { objectiveKeys, currentObjectiveKey } from './objectives.js';
 
@@ -202,12 +203,16 @@ void main() {
 const FRAGMENT = `#version 300 es
 precision mediump float;
 in vec4 v_color;
+uniform float u_outline;
 out vec4 outColor;
-void main() { outColor = v_color; }`;
+void main() { outColor = u_outline > 0.0 ? vec4(0.98,0.81,0.43,0.86) : v_color; }`;
 
 // New districts have their own original industrial palettes. Legacy worlds have
 // no theme and take the exact original colour/geometry branch below.
 const DISTRICT_STYLES = {
+  0: {base:'#101828',road:'#182234',pavement:'#30425a',body:['#42526b','#33435e'],roof:'#637791',edge:'#9bcbd9',window:'#9bddd8',dark:'#1c2c44',accent:'#f8be74',plant:'#33565c'},
+  1: {base:'#201927',road:'#2b2333',pavement:'#473544',body:['#614758','#524053'],roof:'#8c7070',edge:'#f8b599',window:'#ffba7a',dark:'#291f30',accent:'#fc8c69',plant:'#64505e'},
+  2: {base:'#121627',road:'#212035',pavement:'#403e61',body:['#4d5070','#484163'],roof:'#77799b',edge:'#b4bbff',window:'#bca9f7',dark:'#221f38',accent:'#a3f1ff',plant:'#4b5662'},
   copperline: {base:'#231b18',road:'#332b26',pavement:'#514840',body:['#6c6253','#594e45'],roof:'#9b8970',edge:'#d1b98b',window:'#e7bd78',dark:'#322d2a',accent:'#d99155',plant:'#65704b'},
   coldstore: {base:'#121d28',road:'#223640',pavement:'#405965',body:['#607d8b','#465d70'],roof:'#8aa7b6',edge:'#bde5ec',window:'#a5e5ec',dark:'#273b50',accent:'#7dcadf',plant:'#4c7474'},
   exchange: {base:'#1e1828',road:'#30293b',pavement:'#4f455c',body:['#746780','#584f66'],roof:'#a194ad',edge:'#dbbce6',window:'#e4b4dd',dark:'#3a3045',accent:'#c69cdb',plant:'#5f6075'},
@@ -284,7 +289,9 @@ function geometrySignature(game,hover,alpha,guards) {
   const point=p=>[p.x,p.y,p.done];
   const c=game.courier,courier=c?[c.x,c.y,c.prevX??c.x,c.prevY??c.y,c.hp,c.maxHp,c.team,Boolean(c.active),Boolean(c.path?.length)]:null;
   return JSON.stringify([game.time,game.phase,alpha,...objectiveKeys(game).map(key=>point(game[key])),
-    [...game.selected],game.agents.map(unit),guards.map(unit),courier,game.mission.kind,Boolean(game.holdContested),
+    [...game.selected],game.agents.map(unit),guards.map(unit),courier,
+    game.street && [game.street.radius,game.street.people,game.street.defectors.map(unit),
+      game.agents.map(a=>[a.modeChip,a.fatigue]),guards.map(e=>e.signal)],game.mission.kind,Boolean(game.holdContested),
     game.effects.map(e=>[e.type,e.life,e.maxLife,e.x,e.y,e.tx,e.ty,e.weapon,e.team]),
     hover&&game.phase==='active'?[Math.floor(hover.x),Math.floor(hover.y)]:null],(_key,value)=>{
       if(typeof value==='number') {
@@ -317,12 +324,13 @@ export class Renderer {
     if(!gl.getProgramParameter(this.program,gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(this.program));
     this.locations={pos:gl.getAttribLocation(this.program,'a_position'),color:gl.getAttribLocation(this.program,'a_color'),
       resolution:gl.getUniformLocation(this.program,'u_resolution'),camera:gl.getUniformLocation(this.program,'u_camera'),zoom:gl.getUniformLocation(this.program,'u_zoom'),rotation:gl.getUniformLocation(this.program,'u_rotation')};
+    this.locations.outline=gl.getUniformLocation(this.program,'u_outline');
     this.dynamic=gl.createBuffer();this.overlayBuffer=gl.createBuffer();this.ground=gl.createBuffer();this.buildings=gl.createBuffer();
     this.makeCity(game.world); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);
   }
   makeCity(world) {
     this.geometryKey=null;this.backReady=false;
-    const ground=new Mesh(),city=new Mesh(),rng=random(world.seed+13),gl=this.gl,theme=DISTRICT_STYLES[world.theme];
+    const ground=new Mesh(),city=new Mesh(),rng=random(world.seed+13),gl=this.gl,theme=DISTRICT_STYLES[world.theme ?? world.district];
     this.groundBack=new Mesh();this.cityBack=new Mesh();ground.backs=this.groundBack;city.backs=this.cityBack;
     ground.box(-.2,-.2,world.size+.4,world.size+.4,.35,theme?.base??'#11191b',-.38);
     for(let y=0;y<world.size;y++) for(let x=0;x<world.size;x++) {
@@ -370,7 +378,8 @@ export class Renderer {
         city.box(x-.22,y-.22,.44,.44,.5,theme?.plant??'#455c4d',.55);
       }
       // Distinct rooftop silhouettes are static, original procedural geometry.
-      if(theme&&b.w>=2&&b.d>=2) {
+      if(world.district !== undefined) signage(city,ground,b,world.district,color);
+      if(world.theme&&theme&&b.w>=2&&b.d>=2) {
         const x=b.x+b.w*.5,y=b.y+b.d*.5,z=b.height+.14;
         if(world.theme==='copperline') {
           city.box(x-.45,y-.3,.35,.6,.6,theme.accent,z);
@@ -432,7 +441,7 @@ export class Renderer {
   }
   zoomBy(amount) {this.zoom=clamp(this.zoom*amount,.48,2.1);}
   focus(point, immediate=false) {this.cameraTarget={x:clamp(point.x,-2,38),y:clamp(point.y,-2,38)};if(immediate)this.camera={...this.cameraTarget};}
-  buffer(buffer,count) {
+  buffer(buffer,count,start=0) {
     const gl=this.gl,l=this.locations;
     let vao=this.vaos.get(buffer);
     if(!vao) {
@@ -440,7 +449,7 @@ export class Renderer {
       gl.enableVertexAttribArray(l.pos);gl.vertexAttribPointer(l.pos,3,gl.FLOAT,false,28,0);
       gl.enableVertexAttribArray(l.color);gl.vertexAttribPointer(l.color,4,gl.FLOAT,false,28,12);
     }else gl.bindVertexArray(vao);
-    gl.drawArrays(gl.TRIANGLES,0,count);
+    gl.drawArrays(gl.TRIANGLES,start,count);
   }
   // VANILLAJS updateRange + CorpoWars3d retained batch capacity: compare the
   // current Float32 stream with its last successful upload and send only the
@@ -510,15 +519,19 @@ export class Renderer {
         for(const p of a.path) {mesh.line([from.x,from.y,.05],[p.x,p.y,.05],.025,color('#cdb65f',1,.45));from=p;}
       }
     }
+    this.squadStart=mesh.length/7;
+    this.squadCount=0;
     for(let i=0;i<game.agents.length+guards.length;i++) {
       const unit=i<game.agents.length?game.agents[i]:guards[i-game.agents.length];
       const x=(unit.prevX??unit.x)+(unit.x-(unit.prevX??unit.x))*alpha,y=(unit.prevY??unit.y)+(unit.y-(unit.prevY??unit.y))*alpha;
       const agent=unit.team==='agent';
       if(unit.hp<=0) {mesh.box(x-.25,y-.15,.5,.3,.08,'#4b5151');continue;}
       this.actor(mesh,unit,x,y,game.time,alpha);
+      if(agent)this.squadCount=mesh.length/7-this.squadStart;
       if(!agent&&unit.enemyType==='marksman') {
         overlay.tri([x-.09,y,1.23],[x+.09,y,1.23],[x,y,1.36],color('#c9a5e4',1,.85));
       }
+      if(unit.signal>0 && unit.stun>0)overlay.line([x-.32,y,1.52],[x-.32+.64*unit.signal/1.5,y,1.52],.08,color('#67ffcc'));
       if(unit.fear>0)overlay.ring(x,y,.44,.07,color('#cf9ce8',1,.85),1.1);
       if(unit.hp<unit.maxHp) {
         overlay.line([x-.32,y,1.25],[x+.32,y,1.25],.07,color('#192229'));
@@ -544,8 +557,19 @@ export class Renderer {
         }
       }
     }
+    if (game.street) {
+      pedestrians(mesh,overlay,game,alpha,color);
+      nightTraffic(mesh,game.time,color);
+      for (const ally of game.street.defectors) {
+        if (ally.hp <= 0) continue;
+        const x = ally.prevX + alpha*(ally.x-ally.prevX), y = ally.prevY + alpha*(ally.y-ally.prevY);
+        this.actor(mesh,ally,x,y,game.time,alpha);
+        overlay.ring(x,y,.39,.07,color('#67ffcc'),1.1);
+        overlay.line([x-.32,y,1.3],[x-.32+.64*ally.hp/ally.maxHp,y,1.3],.06,color('#67ffcc'));
+      }
+    }
     // Decorative traffic follows fixed avenues; it does not participate in combat.
-    for(let i=0;i<6;i++) {
+    if(!game.street) for(let i=0;i<6;i++) {
       const along=(game.time*(i%2?.7:-.6)+i*6+3600)%36,lane=(i%4)*9+1.6;
       const x=i%2?lane:along,y=i%2?along:lane,w=i%2?.5:1.05,d=i%2?1.05:.5;
       mesh.box(x,y,w,d,.24,i%3===0?'#9b8c64':'#536369',.05);mesh.box(x+.08,y+.08,w-.16,d-.16,.2,'#293b42',.29);
@@ -564,6 +588,13 @@ export class Renderer {
     // Publish only after both uploads succeed; a failed build/upload retries fresh.
     this.geometryKey=key;this.stats.geometryBuilds++;
     }else this.stats.geometryHits++;
+    // Compare against static depth before the normal actor pass. Only the
+    // part of the squad hidden by buildings receives a gold silhouette.
+    if(game.street && this.squadCount && !this.cutaway) {
+      gl.depthFunc(gl.GREATER);gl.depthMask(false);gl.uniform1f(this.locations.outline,1);
+      this.buffer(this.dynamic,this.squadCount,this.squadStart);
+      gl.uniform1f(this.locations.outline,0);gl.depthMask(true);gl.depthFunc(gl.LEQUAL);
+    }
     this.buffer(this.dynamic,mesh.length/7);gl.disable(gl.DEPTH_TEST);gl.depthMask(false);this.buffer(this.overlayBuffer,overlay.length/7);gl.depthMask(true);
   }
   actor(mesh,unit,x,y,time,alpha,courier=false) {

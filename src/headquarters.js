@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: Apache-2.0
 import { WEAPONS, AUG_MODES, RESEARCH, MISSIONS, canResearch, research, equip, missionUnlocked, buyPatch, reservePatches, PATCH_COST, MAX_RESERVE_PATCHES } from './campaign.js';
 import { CHALLENGES } from './challenges.js';
+import { SERVICES, toggleRoute } from './network.js';
 const $=id=>document.getElementById(id),money=n=>n.toLocaleString('en-AU');
+const tabs = ['loadout','research','districts'];
 const names=['VEX','NULL','ECHO','IRON'];
 export function headquarters(getCampaign, changed, newCampaign) {
   let confirmReset=false;
@@ -18,6 +20,26 @@ export function headquarters(getCampaign, changed, newCampaign) {
       const badges=c.challenges?.[`${mission.id}:${c.difficulty}`]??[];
       button.innerHTML=`<small>CONTRACT 0${i+1} / ${c.completed.includes(i)?'COMPLETE':button.disabled?'LOCKED':'AVAILABLE'}</small><strong>${mission.name}</strong><span>${mission.district}</span><small>${i+2} CAPTURES + 1 EXTRACT · ${mechanic} · PAR ${mission.parTime}s</small><small>${c.completed.includes(i)?'REPLAY · NO REWARD':`PAYS ${money(mission.reward)} CR`}</small><small class="contract-medals">${badges.length?badges.map(id=>CHALLENGES.find(challenge=>challenge.id===id).name).join(' · '):'0 / 3 CHALLENGE BADGES'} · ${c.difficulty.toUpperCase()}</small>`;
       button.addEventListener('click',()=>{c.mission=i;changed();refresh();feedback(mission.brief);});return button;
+    }));
+    const {routes,cells} = c.network;
+    $('route-status').textContent = routes.length + '/2 ROUTED · ' + cells.length + '/6 CELLS';
+    $('district-grid').replaceChildren(...MISSIONS.map((m,i) => {
+      const button = document.createElement('button');
+      const [service,base,upgrade] = SERVICES[i];
+      const open = c.completed.includes(i), active = routes.includes(i), cell = cells.includes(i);
+      button.id = 'route-' + i;
+      button.disabled = !open;
+      button.setAttribute('aria-pressed',String(active));
+      button.innerHTML = `<small>0${i+1} / ${active?'ROUTED':open?'AVAILABLE':'LOCKED'}</small>
+        <strong>${m.district}</strong><span>${service}</span>
+        <b>${cell?upgrade:base}</b><small>${cell?'● CELL ONLINE':'CELL BONUS · '+upgrade}</small>`;
+      button.addEventListener('click', () => {
+        if (!toggleRoute(c,i)) return feedback('Both lines are occupied. Release a routed district first.');
+        changed();
+        refresh();
+        feedback(service + (active?' disconnected.':' routed to the squad.'));
+      });
+      return button;
     }));
     $('loadouts').replaceChildren(...names.map((name,i)=>{
       const card=document.createElement('article');card.className='loadout-card';
@@ -48,11 +70,19 @@ export function headquarters(getCampaign, changed, newCampaign) {
     if(focused&&$(focused)&&!$(focused).disabled)$(focused).focus({preventScroll:true});
   }
   function tab(name) {
-    for(const id of ['loadout','research']){$(`tab-${id}`).setAttribute('aria-selected',String(id===name));$(`tab-${id}`).tabIndex=id===name?0:-1;$(`${id}-panel`).hidden=id!==name;}
+    for(const id of tabs){$(`tab-${id}`).setAttribute('aria-selected',String(id===name));$(`tab-${id}`).tabIndex=id===name?0:-1;$(`${id}-panel`).hidden=id!==name;}
   }
-  for(const name of ['loadout','research']) {
+  for(const name of tabs) {
     $(`tab-${name}`).addEventListener('click',()=>tab(name));
-    $(`tab-${name}`).addEventListener('keydown',event=>{if(['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){event.preventDefault();const next=event.key==='Home'?'loadout':event.key==='End'?'research':name==='loadout'?'research':'loadout';tab(next);$(`tab-${next}`).focus();}});
+    $(`tab-${name}`).addEventListener('keydown',event=>{
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+      event.preventDefault();
+      const step = event.key === 'ArrowLeft' ? -1 : 1;
+      const next = event.key === 'Home' ? tabs[0] : event.key === 'End' ? tabs.at(-1) :
+        tabs[(tabs.indexOf(name)+step+tabs.length)%tabs.length];
+      tab(next);
+      $(`tab-${next}`).focus();
+    });
   }
   $('buy-patch').addEventListener('click',()=>{if(buyPatch(getCampaign())){changed();refresh();feedback('Reserve trauma patch purchased. Issued patches are used first; reserves persist until consumed.');}});
   $('hq-close').addEventListener('click',()=>$('hq').close());$('hq-ready').addEventListener('click',()=>$('hq').close());
